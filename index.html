@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shadow — Personal Web Hub</title>
+<style>
+:root {
+  --bg:#090711; --panel:#171323; --panel2:#211a30; --purple:#9333ea;
+  --purple2:#a855f7; --text:#f7f4fb; --muted:#aaa1b8; --line:#6934a5;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif;min-height:100vh}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:9px;padding:10px 14px;color:white;background:var(--purple);font-weight:700}
+button:hover{background:var(--purple2)}
+button.secondary{background:#302641;border:1px solid #49365f}
+button.secondary:hover{background:#403252}
+button.danger{background:#b91c1c}
+button.danger:hover{background:#dc2626}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid #282033;background:#0d0a15;position:sticky;top:0;z-index:5}
+.brand{font-size:24px;font-weight:900;letter-spacing:2px;color:var(--purple2);text-shadow:0 0 18px #8b5cf6aa}
+.tagline{color:var(--muted);font-size:12px}
+.header-spacer{flex:1}
+main{max-width:1200px;margin:28px auto;padding:0 18px}
+.home{text-align:center;padding:32px 0 24px}
+.home h1{font-size:46px;letter-spacing:3px;margin:0 0 10px;color:var(--purple2);text-shadow:0 0 22px #8b5cf688}
+.home p{color:var(--muted);margin:0 0 25px}
+.search{display:flex;gap:8px;max-width:760px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:8px;box-shadow:0 0 25px #6d28d922}
+.search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;padding:12px}
+.search input::placeholder{color:#81778e}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 12px}
+.tabs{display:flex;gap:7px;overflow-x:auto;padding:5px 0 10px}
+.tab{white-space:nowrap;background:#20192b;border:1px solid #3a2b4b;color:#cfc4da}
+.tab.active{background:#51217d;border-color:#a855f7}
+.workspace{background:#100d18;border:1px solid #39294b;border-radius:13px;overflow:hidden}
+.frame-head{display:flex;align-items:center;gap:8px;padding:10px;background:#171220;border-bottom:1px solid #39294b}
+.address{flex:1;min-width:0;background:#0d0a13;border:1px solid #3a2b4b;border-radius:8px;color:white;padding:10px}
+.frame-wrap{height:min(66vh,700px);min-height:360px;background:#fff}
+iframe{width:100%;height:100%;border:0;background:white}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 2px}
+.panel{background:var(--panel);border:1px solid #382849;border-radius:12px;padding:15px;margin-top:16px}
+.panel h2{font-size:16px;margin:0 0 12px}
+.bookmarks{display:flex;flex-wrap:wrap;gap:8px}
+.bookmark{display:flex;gap:5px;align-items:center}
+.bookmark button{padding:8px 10px}
+footer{text-align:center;color:#71677e;font-size:12px;padding:25px}
+.hidden{display:none!important}
+@media(max-width:600px){header{padding:12px}.tagline{display:none}.home h1{font-size:38px}.search{flex-wrap:wrap}.search input{flex-basis:100%}.frame-wrap{height:58vh;min-height:300px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">SHADOW</div>
+  <div class="tagline">PERSONAL WEB HUB</div>
+  <div class="header-spacer"></div>
+  <button class="danger" id="quickExit" title="Leave this page">QUICK EXIT</button>
+</header>
+
+<main>
+  <section class="home">
+    <h1>SHADOW</h1>
+    <p>Your personal browsing hub.</p>
+    <form class="search" id="searchForm">
+      <input id="searchInput" autocomplete="off" placeholder="Search the web or enter a website address..." aria-label="Search or website address">
+      <button type="submit">GO</button>
+    </form>
+  </section>
+
+  <div class="toolbar">
+    <button class="secondary" id="newTab">+ New tab</button>
+    <button class="secondary" id="addBookmark">☆ Save bookmark</button>
+    <button class="secondary" id="showBookmarks">Bookmarks</button>
+  </div>
+
+  <div class="tabs" id="tabs" aria-label="Open tabs"></div>
+
+  <section class="workspace">
+    <div class="frame-head">
+      <button class="secondary" id="back" aria-label="Back">←</button>
+      <button class="secondary" id="forward" aria-label="Forward">→</button>
+      <button class="secondary" id="reload" aria-label="Reload">↻</button>
+      <input class="address" id="addressBar" placeholder="Website address" aria-label="Website address">
+      <button id="goAddress">Go</button>
+    </div>
+    <div class="frame-wrap" id="frameWrap">
+      <iframe id="pageFrame" title="Website preview" referrerpolicy="no-referrer"></iframe>
+    </div>
+  </section>
+
+  <section class="panel" id="bookmarkPanel">
+    <h2>Saved bookmarks</h2>
+    <div class="bookmarks" id="bookmarkList"></div>
+  </section>
+
+  <p class="note">
+    This is a personal web hub, not a proxy server. Websites decide whether they allow display inside an embedded frame;
+    some sites (including many major search and social sites) block this, so use “Open in new tab” when needed.
+    It does not bypass network filters, access controls, or school restrictions.
+  </p>
+</main>
+<footer>Shadow • Personal Web Project</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let tabs = [];
+let active = 0;
+let bookmarks = JSON.parse(localStorage.getItem('shadowBookmarks') || '[]');
+
+function normalize(value) {
+  value = value.trim();
+  if (!value) return '';
+  const looksLikeAddress = /^(https?:\/\/)/i.test(value) || /^([a-z0-9-]+\.)+[a-z]{2,}([/:?#].*)?$/i.test(value);
+  if (!looksLikeAddress) return 'https://www.google.com/search?q=' + encodeURIComponent(value);
+  return /^https?:\/\//i.test(value) ? value : 'https://' + value;
+}
+function current(){ return tabs[active]; }
+function addTab(url='') {
+  tabs.push({title:'New tab',url,history:[],index:-1});
+  active = tabs.length-1;
+  renderTabs();
+  if(url) navigate(url); else showHome();
+}
+function renderTabs(){
+  $('tabs').innerHTML='';
+  tabs.forEach((tab,i)=>{
+    const b=document.createElement('button');
+    b.className='tab'+(i===active?' active':'');
+    b.textContent=(tab.title||'Tab')+'  ×';
+    b.title='Switch to tab';
+    b.onclick=()=>{active=i;renderTabs();loadCurrent()};
+    $('tabs').appendChild(b);
+  });
+}
+function showHome(){
+  $('addressBar').value='';
+  $('pageFrame').src='about:blank';
+}
+function loadCurrent(){
+  const tab=current();
+  $('addressBar').value=tab.url||'';
+  if(tab.url) $('pageFrame').src=tab.url; else showHome();
+}
+function navigate(url){
+  if(!url) return;
+  const tab=current();
+  tab.history=tab.history.slice(0,tab.index+1);
+  tab.history.push(url); tab.index++;
+  tab.url=url; tab.title=new URL(url).hostname;
+  loadCurrent(); renderTabs();
+}
+function submitSearch(value){
+  const url=normalize(value);
+  if(url) navigate(url);
+}
+$('searchForm').addEventListener('submit',e=>{e.preventDefault();submitSearch($('searchInput').value)});
+$('goAddress').onclick=()=>submitSearch($('addressBar').value);
+$('addressBar').addEventListener('keydown',e=>{if(e.key==='Enter')submitSearch($('addressBar').value)});
+$('newTab').onclick=()=>addTab();
+$('reload').onclick=()=>{if(current().url)$('pageFrame').src=current().url};
+$('back').onclick=()=>{const t=current();if(t.index>0){t.index--;t.url=t.history[t.index];loadCurrent()}};
+$('forward').onclick=()=>{const t=current();if(t.index<t.history.length-1){t.index++;t.url=t.history[t.index];loadCurrent()}};
+$('quickExit').onclick=()=>{if(confirm('Leave Shadow and open the page you choose?')){const destination=prompt('Enter a destination URL:','https://www.google.com');if(destination){const url=normalize(destination);if(url)window.location.assign(url)}}};
+$('addBookmark').onclick=()=>{
+  const url=current().url || $('addressBar').value.trim();
+  if(!url){alert('Open a website first.');return}
+  const name=prompt('Name this bookmark:',new URL(url).hostname);
+  if(name){bookmarks.push({name,url});localStorage.setItem('shadowBookmarks',JSON.stringify(bookmarks));renderBookmarks()}
+};
+$('showBookmarks').onclick=()=>$('bookmarkPanel').scrollIntoView({behavior:'smooth'});
+function renderBookmarks(){
+  $('bookmarkList').innerHTML='';
+  bookmarks.forEach((item,i)=>{
+    const wrap=document.createElement('div');wrap.className='bookmark';
+    const open=document.createElement('button');open.textContent=item.name;open.onclick=()=>navigate(item.url);
+    const remove=document.createElement('button');remove.className='secondary';remove.textContent='×';remove.title='Remove bookmark';
+    remove.onclick=()=>{bookmarks.splice(i,1);localStorage.setItem('shadowBookmarks',JSON.stringify(bookmarks));renderBookmarks()};
+    wrap.append(open,remove);$('bookmarkList').appendChild(wrap);
+  });
+  if(!bookmarks.length)$('bookmarkList').textContent='No bookmarks saved yet.';
+}
+addTab();
+renderBookmarks();
+</script>
+</body>
+</html>
